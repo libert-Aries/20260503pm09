@@ -1,3 +1,4 @@
+import pygame
 import math
 import config
 
@@ -72,7 +73,6 @@ class Ball:
         pygame.draw.circle(screen, skin['color'], (int(self.x), int(self.y)), self.radius)
         pygame.draw.circle(screen, skin['outline'], (int(self.x), int(self.y)), self.radius, 3)
         
-        import pygame
         surface = pygame.Surface((self.radius * 2, self.radius * 2), pygame.SRCALPHA)
         pygame.draw.line(surface, skin['outline'], (self.radius, 0), (self.radius, self.radius * 2), 2)
         pygame.draw.line(surface, skin['outline'], (0, self.radius), (self.radius * 2, self.radius), 2)
@@ -82,7 +82,6 @@ class Ball:
         screen.blit(rotated, rotated_rect)
     
     def get_rect(self):
-        import pygame
         return pygame.Rect(self.x - self.radius, self.y - self.radius, self.radius * 2, self.radius * 2)
 
 class Hoop:
@@ -103,11 +102,9 @@ class Hoop:
             self.points = config.POINTS_LONG
     
     def get_hoop_rect(self):
-        import pygame
         return pygame.Rect(self.x - self.width // 2, self.y, self.width, self.height)
     
     def get_backboard_rect(self):
-        import pygame
         return pygame.Rect(self.x + self.width // 2, self.y - 40, config.BACKBOARD_WIDTH - self.width // 2, config.BACKBOARD_HEIGHT)
     
     def check_score(self, ball):
@@ -196,8 +193,6 @@ class Hoop:
         return collided
     
     def draw(self, screen):
-        import pygame
-        
         backboard_x = self.x + self.width // 2
         backboard_y = self.y - 40
         pygame.draw.rect(screen, config.BACKBOARD_COLOR, 
