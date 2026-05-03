@@ -8,9 +8,13 @@ from game_states import GameState
 from ui_components import Button, PowerBar, AngleIndicator, TextInput
 from physics import Ball, Hoop
 from data_manager import DataManager
-from effects import ParticleSystem, ScorePopup, HintMessage
+from effects import ParticleSystem, ScorePopup, HintMessage, SoundManager
 
 config.ensure_dirs()
+
+class GameMode:
+    CAMPAIGN = 'campaign'
+    TIME = 'time'
 
 class BasketballGame:
     def __init__(self):
@@ -18,18 +22,20 @@ class BasketballGame:
         self.screen = pygame.display.set_mode((config.SCREEN_WIDTH, config.SCREEN_HEIGHT))
         pygame.display.set_caption("物理投篮小游戏")
         self.clock = pygame.time.Clock()
-        self.font_large = pygame.font.Font(None, 64)
-        self.font_medium = pygame.font.Font(None, 48)
-        self.font_small = pygame.font.Font(None, 32)
+        self.font_large = config.create_font(64)
+        self.font_medium = config.create_font(48)
+        self.font_small = config.create_font(32)
         
         self.data_manager = DataManager()
         self.particle_system = ParticleSystem()
+        self.sound_manager = SoundManager(self.data_manager.settings['sound_enabled'])
         self.score_popups = []
         self.hint_messages = []
         
         self.state = GameState.MAIN_MENU
         self.running = True
         
+        self.game_mode = GameMode.CAMPAIGN
         self.current_level = 1
         self.score = 0
         self.balls_made = 0
@@ -84,8 +90,8 @@ class BasketballGame:
         }
         
         self.gameover_buttons = {
-            'restart': Button(center_x, 400, btn_width, btn_height, "重新开始"),
-            'menu': Button(center_x, 470, btn_width, btn_height, "返回菜单")
+            'restart': Button(center_x, 500, btn_width, btn_height, "重新开始"),
+            'menu': Button(center_x, 570, btn_width, btn_height, "返回菜单")
         }
         
         self.leaderboard_buttons = {
@@ -117,7 +123,7 @@ class BasketballGame:
             'pause': Button(config.SCREEN_WIDTH - 110, 10, 100, 40, "暂停", font_size=28)
         }
         
-        self.name_input = TextInput(center_x, 350, 250, 50)
+        self.name_input = TextInput(center_x, 380, 250, 50)
     
     def set_hoop_for_level(self, level):
         base_x = 400 + (level - 1) * 40
@@ -146,7 +152,8 @@ class BasketballGame:
         y = random.randint(200, 320)
         self.hoop = Hoop(x, y, distance_type)
     
-    def reset_game(self, mode='campaign', level=1):
+    def reset_game(self, mode=GameMode.CAMPAIGN, level=1):
+        self.game_mode = mode
         self.score = 0
         self.balls_made = 0
         self.misses = 0
@@ -157,10 +164,11 @@ class BasketballGame:
         self.last_result = None
         self.score_popups = []
         self.hint_messages = []
+        self.particle_system = ParticleSystem()
         
         self.ball = Ball(self.ball_start_x, self.ball_start_y, self.data_manager.settings['current_skin'])
         
-        if mode == 'campaign':
+        if mode == GameMode.CAMPAIGN:
             self.set_hoop_for_level(level)
             self.state = GameState.PLAYING_CAMPAIGN
         else:
@@ -195,7 +203,7 @@ class BasketballGame:
                 if key == 'campaign':
                     self.state = GameState.LEVEL_SELECT
                 elif key == 'time':
-                    self.reset_game('time')
+                    self.reset_game(GameMode.TIME)
                 elif key == 'leaderboard':
                     self.state = GameState.LEADERBOARD
                 elif key == 'skin':
@@ -219,7 +227,7 @@ class BasketballGame:
                     self.state = GameState.MAIN_MENU
                 elif key.startswith('level_'):
                     level_num = int(key.split('_')[1])
-                    self.reset_game('campaign', level_num)
+                    self.reset_game(GameMode.CAMPAIGN, level_num)
     
     def handle_game_events(self, event):
         if self.game_buttons['pause'].handle_event(event):
@@ -275,17 +283,20 @@ class BasketballGame:
         for key, btn in self.pause_buttons.items():
             if btn.handle_event(event):
                 if key == 'resume':
-                    self.state = GameState.PLAYING_CAMPAIGN if self.current_level > 0 else GameState.PLAYING_TIME
-                elif key == 'restart':
-                    if self.current_level > 0:
-                        self.reset_game('campaign', self.current_level)
+                    if self.game_mode == GameMode.CAMPAIGN:
+                        self.state = GameState.PLAYING_CAMPAIGN
                     else:
-                        self.reset_game('time')
+                        self.state = GameState.PLAYING_TIME
+                elif key == 'restart':
+                    if self.game_mode == GameMode.CAMPAIGN:
+                        self.reset_game(GameMode.CAMPAIGN, self.current_level)
+                    else:
+                        self.reset_game(GameMode.TIME)
                 elif key == 'menu':
                     self.state = GameState.MAIN_MENU
     
     def handle_gameover_events(self, event):
-        if self.state == GameState.GAME_OVER and self.name_input.active:
+        if self.game_mode == GameMode.TIME and self.name_input.active:
             result = self.name_input.handle_event(event)
             if result:
                 if self.score > 0:
@@ -297,10 +308,10 @@ class BasketballGame:
         for key, btn in self.gameover_buttons.items():
             if btn.handle_event(event):
                 if key == 'restart':
-                    if self.current_level > 0:
-                        self.reset_game('campaign', self.current_level)
+                    if self.game_mode == GameMode.CAMPAIGN:
+                        self.reset_game(GameMode.CAMPAIGN, self.current_level)
                     else:
-                        self.reset_game('time')
+                        self.reset_game(GameMode.TIME)
                 elif key == 'menu':
                     self.state = GameState.MAIN_MENU
     
@@ -335,6 +346,7 @@ class BasketballGame:
                     btn.text = "音效: 开" if self.sound_enabled else "音效: 关"
                     self.data_manager.settings['sound_enabled'] = self.sound_enabled
                     self.data_manager.save_settings()
+                    self.sound_manager.toggle_sound(self.sound_enabled)
     
     def update(self):
         self.particle_system.update()
@@ -350,11 +362,16 @@ class BasketballGame:
             if self.ball.is_flying:
                 result = self.ball.update()
                 
-                if self.hoop.check_rim_collision(self.ball):
-                    self.particle_system.spawn_collision_particles(self.ball.x, self.ball.y)
+                if result == 'ground_bounce':
+                    self.particle_system.spawn_collision_particles(self.ball.x, self.ball.y, 'ground')
                 
-                if self.hoop.check_backboard_collision(self.ball):
-                    self.particle_system.spawn_collision_particles(self.ball.x, self.ball.y)
+                hit_rim = self.hoop.check_rim_collision(self.ball)
+                if hit_rim:
+                    self.particle_system.spawn_collision_particles(self.ball.x, self.ball.y, 'rim')
+                
+                hit_backboard = self.hoop.check_backboard_collision(self.ball)
+                if hit_backboard:
+                    self.particle_system.spawn_collision_particles(self.ball.x, self.ball.y, 'backboard')
                 
                 if self.hoop.check_score(self.ball):
                     self.last_result = 'score'
@@ -364,10 +381,15 @@ class BasketballGame:
                     self.particle_system.spawn_score_particles(self.hoop.x, self.hoop.y, points)
                     self.score_popups.append(ScorePopup(self.hoop.x, self.hoop.y - 50, f"+{points}!"))
                     
-                    if self.state == GameState.PLAYING_TIME:
-                        self.set_random_hoop()
+                    if self.game_mode == GameMode.TIME and not self.ball.bounced_on_ground:
+                        pass
                 
                 if result == 'missed':
+                    if self.last_result is None:
+                        self.last_result = 'miss'
+                        self.misses += 1
+                        self.particle_system.spawn_miss_particles(self.ball.x, config.SCREEN_HEIGHT - 50)
+                elif result == 'stopped':
                     if self.last_result is None:
                         self.last_result = 'miss'
                         self.misses += 1
@@ -376,7 +398,7 @@ class BasketballGame:
             if self.waiting_for_ball and not self.ball.is_flying:
                 self.waiting_for_ball = False
                 
-                if self.state == GameState.PLAYING_CAMPAIGN:
+                if self.game_mode == GameMode.CAMPAIGN:
                     if self.balls_made >= config.BALLS_TO_PASS:
                         if self.current_level < config.MAX_LEVELS:
                             self.data_manager.unlock_level(self.current_level + 1)
@@ -390,10 +412,10 @@ class BasketballGame:
                     if self.misses >= config.MAX_MISSES:
                         self.state = GameState.GAME_OVER
                 
+                if self.game_mode == GameMode.TIME and self.ball.has_scored:
+                    self.set_random_hoop()
+                
                 self.ball = Ball(self.ball_start_x, self.ball_start_y, self.data_manager.settings['current_skin'])
-        
-        if self.state == GameState.PLAYING_TIME:
-            pass
     
     def update_timer(self):
         if self.state == GameState.PLAYING_TIME:
@@ -494,7 +516,7 @@ class BasketballGame:
         score_text = self.font_medium.render(f"得分: {self.score}", True, (255, 215, 0))
         self.screen.blit(score_text, (hud_x, hud_y))
         
-        if self.state == GameState.PLAYING_CAMPAIGN:
+        if self.game_mode == GameMode.CAMPAIGN:
             level_text = self.font_small.render(f"关卡: {self.current_level}/{config.MAX_LEVELS}", True, config.TEXT_COLOR)
             self.screen.blit(level_text, (hud_x, hud_y + line_height))
             
@@ -506,16 +528,18 @@ class BasketballGame:
             self.screen.blit(misses_text, (hud_x, hud_y + line_height * 3))
             
             if self.hoop:
-                dist_text = self.font_small.render(f"距离: {self.hoop.distance_type} ({self.hoop.points}分)", True, config.TEXT_COLOR)
+                dist_name = {'short': '近距离', 'mid': '中距离', 'long': '远距离'}
+                dist_text = self.font_small.render(f"距离: {dist_name.get(self.hoop.distance_type, self.hoop.distance_type)} ({self.hoop.points}分)", True, config.TEXT_COLOR)
                 self.screen.blit(dist_text, (hud_x, hud_y + line_height * 4))
         
-        elif self.state == GameState.PLAYING_TIME:
+        elif self.game_mode == GameMode.TIME:
             time_color = (255, 100, 100) if self.time_left < 10 else config.TEXT_COLOR
             time_text = self.font_medium.render(f"时间: {int(self.time_left)}秒", True, time_color)
             self.screen.blit(time_text, (hud_x, hud_y + line_height))
             
             if self.hoop:
-                dist_text = self.font_small.render(f"篮筐: {self.hoop.distance_type} ({self.hoop.points}分)", True, config.TEXT_COLOR)
+                dist_name = {'short': '近距离', 'mid': '中距离', 'long': '远距离'}
+                dist_text = self.font_small.render(f"篮筐: {dist_name.get(self.hoop.distance_type, self.hoop.distance_type)} ({self.hoop.points}分)", True, config.TEXT_COLOR)
                 self.screen.blit(dist_text, (hud_x, hud_y + line_height * 2))
     
     def draw_pause_overlay(self):
@@ -537,7 +561,7 @@ class BasketballGame:
         overlay.fill((0, 0, 0))
         self.screen.blit(overlay, (0, 0))
         
-        if self.state == GameState.PLAYING_CAMPAIGN or (self.state == GameState.GAME_OVER and self.current_level > 0):
+        if self.game_mode == GameMode.CAMPAIGN:
             if self.balls_made >= config.BALLS_TO_PASS:
                 title = self.font_large.render("🎉 关卡完成!", True, (0, 255, 0))
             else:
@@ -552,16 +576,27 @@ class BasketballGame:
         score_rect = score_text.get_rect(center=(config.SCREEN_WIDTH // 2, 200))
         self.screen.blit(score_text, score_rect)
         
-        if (self.state == GameState.GAME_OVER and self.current_level == 0) or self.time_left <= 0:
+        if self.game_mode == GameMode.CAMPAIGN:
+            if self.balls_made >= config.BALLS_TO_PASS:
+                if self.current_level < config.MAX_LEVELS:
+                    unlock_text = self.font_small.render(f"已解锁第 {self.current_level + 1} 关!", True, (0, 255, 0))
+                    unlock_rect = unlock_text.get_rect(center=(config.SCREEN_WIDTH // 2, 260))
+                    self.screen.blit(unlock_text, unlock_rect)
+                else:
+                    win_text = self.font_small.render("恭喜通关全部关卡!", True, (255, 215, 0))
+                    win_rect = win_text.get_rect(center=(config.SCREEN_WIDTH // 2, 260))
+                    self.screen.blit(win_text, win_rect)
+        
+        if self.game_mode == GameMode.TIME:
             name_hint = self.font_small.render("输入你的名字保存分数:", True, config.TEXT_COLOR)
-            hint_rect = name_hint.get_rect(center=(config.SCREEN_WIDTH // 2, 310))
+            hint_rect = name_hint.get_rect(center=(config.SCREEN_WIDTH // 2, 330))
             self.screen.blit(name_hint, hint_rect)
             
             self.name_input.draw(self.screen)
             
             if self.name_input.text:
                 submit_hint = self.font_small.render("按 Enter 确认", True, (150, 255, 150))
-                submit_rect = submit_hint.get_rect(center=(config.SCREEN_WIDTH // 2, 420))
+                submit_rect = submit_hint.get_rect(center=(config.SCREEN_WIDTH // 2, 450))
                 self.screen.blit(submit_hint, submit_rect)
         
         for btn in self.gameover_buttons.values():

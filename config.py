@@ -1,5 +1,6 @@
 import pygame
 import os
+import sys
 
 SCREEN_WIDTH = 1000
 SCREEN_HEIGHT = 700
@@ -41,6 +42,48 @@ BALL_SKINS = [
     {'name': '蓝色篮球', 'color': (65, 105, 225), 'outline': (0, 0, 139)},
     {'name': '红色篮球', 'color': (220, 20, 60), 'outline': (139, 0, 0)}
 ]
+
+def get_system_fonts():
+    font_candidates = []
+    
+    if sys.platform == 'win32':
+        windows_fonts = [
+            'C:\\Windows\\Fonts\\msyh.ttc',
+            'C:\\Windows\\Fonts\\simhei.ttf',
+            'C:\\Windows\\Fonts\\simkai.ttf',
+            'C:\\Windows\\Fonts\\simsun.ttc',
+        ]
+        font_candidates.extend(windows_fonts)
+    elif sys.platform == 'darwin':
+        mac_fonts = [
+            '/System/Library/Fonts/PingFang.ttc',
+            '/System/Library/Fonts/STHeiti Light.ttc',
+        ]
+        font_candidates.extend(mac_fonts)
+    else:
+        linux_fonts = [
+            '/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf',
+            '/usr/share/fonts/truetype/wqy/wqy-microhei.ttc',
+        ]
+        font_candidates.extend(linux_fonts)
+    
+    return font_candidates
+
+def find_chinese_font():
+    for font_path in get_system_fonts():
+        if os.path.exists(font_path):
+            return font_path
+    return None
+
+CHINESE_FONT_PATH = find_chinese_font()
+
+def create_font(size):
+    if CHINESE_FONT_PATH:
+        try:
+            return pygame.font.Font(CHINESE_FONT_PATH, size)
+        except:
+            pass
+    return pygame.font.SysFont('simhei, microsoftyahei, arial', size)
 
 def ensure_dirs():
     if not os.path.exists(ASSETS_DIR):

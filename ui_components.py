@@ -5,7 +5,7 @@ class Button:
     def __init__(self, x, y, width, height, text, font_size=36):
         self.rect = pygame.Rect(x, y, width, height)
         self.text = text
-        self.font = pygame.font.Font(None, font_size)
+        self.font = config.create_font(font_size)
         self.hovered = False
     
     def draw(self, screen):
@@ -29,7 +29,7 @@ class TextInput:
     def __init__(self, x, y, width, height, font_size=36):
         self.rect = pygame.Rect(x, y, width, height)
         self.text = ""
-        self.font = pygame.font.Font(None, font_size)
+        self.font = config.create_font(font_size)
         self.active = False
     
     def draw(self, screen):
@@ -37,7 +37,8 @@ class TextInput:
         pygame.draw.rect(screen, config.BUTTON_COLOR, self.rect)
         pygame.draw.rect(screen, color, self.rect, 2)
         
-        text_surface = self.font.render(self.text, True, config.TEXT_COLOR)
+        display_text = self.text + "|" if self.active else self.text
+        text_surface = self.font.render(display_text, True, config.TEXT_COLOR)
         screen.blit(text_surface, (self.rect.x + 10, self.rect.y + 10))
     
     def handle_event(self, event):
@@ -74,7 +75,7 @@ class PowerBar:
         pygame.draw.rect(screen, fill_color, (self.x, self.y, fill_width, self.height))
         pygame.draw.rect(screen, config.TEXT_COLOR, (self.x, self.y, self.width, self.height), 2)
         
-        font = pygame.font.Font(None, 28)
+        font = config.create_font(28)
         text = font.render(f"力度: {int(self.power)}", True, config.TEXT_COLOR)
         screen.blit(text, (self.x, self.y - 25))
 
@@ -96,6 +97,6 @@ class AngleIndicator:
             else:
                 angle = 90
             
-            font = pygame.font.Font(None, 28)
+            font = config.create_font(28)
             text = font.render(f"角度: {int(angle)}°", True, config.TEXT_COLOR)
             screen.blit(text, (start_pos[0] - 50, start_pos[1] - 50))
