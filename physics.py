@@ -11,25 +11,58 @@ class Ball:
         self.is_flying = False
         self.skin_index = skin_index
         self.rotation = 0
+        self.has_scored = False
+        self.bounced_on_ground = False
+        self.ground_bounce_count = 0
+        self.max_ground_bounces = 3
     
     def set_velocity(self, angle, power):
         radians = math.radians(angle)
         self.vx = power * math.cos(radians)
         self.vy = -power * math.sin(radians)
         self.is_flying = True
+        self.has_scored = False
+        self.bounced_on_ground = False
+        self.ground_bounce_count = 0
     
     def update(self):
         if not self.is_flying:
-            return
+            return None
         
         self.vy += config.GRAVITY
         self.x += self.vx
         self.y += self.vy
         self.rotation += self.vx * 2
         
-        if self.y > config.SCREEN_HEIGHT + 100:
+        ground_y = config.SCREEN_HEIGHT - 100
+        if self.y + self.radius > ground_y and self.ground_bounce_count < self.max_ground_bounces:
+            self.y = ground_y - self.radius
+            self.vy = -self.vy * 0.6
+            self.vx *= 0.9
+            self.ground_bounce_count += 1
+            self.bounced_on_ground = True
+            return 'ground_bounce'
+        
+        if self.x < self.radius:
+            self.x = self.radius
+            self.vx = -self.vx * 0.7
+        
+        if self.x > config.SCREEN_WIDTH - self.radius:
+            self.x = config.SCREEN_WIDTH - self.radius
+            self.vx = -self.vx * 0.7
+        
+        if self.y > config.SCREEN_HEIGHT + 200:
             self.is_flying = False
             return 'missed'
+        
+        if (self.ground_bounce_count >= self.max_ground_bounces and 
+            abs(self.vx) < 0.5 and 
+            abs(self.vy) < 0.5 and
+            self.y + self.radius >= ground_y - 5):
+            self.is_flying = False
+            if not self.has_scored:
+                return 'missed'
+            return 'stopped'
         
         return None
     
@@ -78,13 +111,17 @@ class Hoop:
         return pygame.Rect(self.x + self.width // 2, self.y - 40, config.BACKBOARD_WIDTH - self.width // 2, config.BACKBOARD_HEIGHT)
     
     def check_score(self, ball):
+        if ball.has_scored:
+            return False
+        
         hoop_rect = self.get_hoop_rect()
         
         if (ball.vy > 0 and 
             ball.x > hoop_rect.left + 5 and 
             ball.x < hoop_rect.right - 5 and
             ball.y + ball.radius > hoop_rect.top - 5 and
-            ball.y + ball.radius < hoop_rect.bottom + 10):
+            ball.y + ball.radius < hoop_rect.bottom + 15):
+            ball.has_scored = True
             return True
         return False
     
@@ -93,8 +130,13 @@ class Hoop:
         ball_rect = ball.get_rect()
         
         if ball_rect.colliderect(backboard_rect):
-            if abs(ball.vx) > 0.5:
-                ball.vx = -ball.vx * 0.6
+            if ball.x < backboard_rect.left:
+                ball.x = backboard_rect.left - ball.radius
+            elif ball.x > backboard_rect.right:
+                ball.x = backboard_rect.right + ball.radius
+            
+            ball.vx = -ball.vx * 0.6
+            ball.vy *= 0.9
             return True
         return False
     
@@ -103,23 +145,52 @@ class Hoop:
         right_rim_x = self.x + self.width // 2
         rim_y = self.y
         
-        dist_left = math.hypot(ball.x - left_rim_x, ball.y - rim_y)
-        dist_right = math.hypot(ball.x - right_rim_x, ball.y - rim_y)
-        
         collided = False
         
+        dist_left = math.hypot(ball.x - left_rim_x, ball.y - rim_y)
         if dist_left < ball.radius + 5:
-            angle = math.atan2(ball.y - rim_y, ball.x - left_rim_x)
-            speed = math.hypot(ball.vx, ball.vy) * 0.7
-            ball.vx = speed * math.cos(angle)
-            ball.vy = speed * math.sin(angle)
+            normal_x = ball.x - left_rim_x
+            normal_y = ball.y - rim_y
+            dist = dist_left
+            
+            normal_x /= dist
+            normal_y /= dist
+            
+            dot_product = ball.vx * normal_x + ball.vy * normal_y
+            
+            ball.vx -= 2 * dot_product * normal_x
+            ball.vy -= 2 * dot_product * normal_y
+            
+            ball.vx *= 0.8
+            ball.vy *= 0.8
+            
+            overlap = ball.radius + 5 - dist
+            ball.x += normal_x * overlap
+            ball.y += normal_y * overlap
+            
             collided = True
         
+        dist_right = math.hypot(ball.x - right_rim_x, ball.y - rim_y)
         if dist_right < ball.radius + 5:
-            angle = math.atan2(ball.y - rim_y, ball.x - right_rim_x)
-            speed = math.hypot(ball.vx, ball.vy) * 0.7
-            ball.vx = speed * math.cos(angle)
-            ball.vy = speed * math.sin(angle)
+            normal_x = ball.x - right_rim_x
+            normal_y = ball.y - rim_y
+            dist = dist_right
+            
+            normal_x /= dist
+            normal_y /= dist
+            
+            dot_product = ball.vx * normal_x + ball.vy * normal_y
+            
+            ball.vx -= 2 * dot_product * normal_x
+            ball.vy -= 2 * dot_product * normal_y
+            
+            ball.vx *= 0.8
+            ball.vy *= 0.8
+            
+            overlap = ball.radius + 5 - dist
+            ball.x += normal_x * overlap
+            ball.y += normal_y * overlap
+            
             collided = True
         
         return collided

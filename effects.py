@@ -52,12 +52,22 @@ class ParticleSystem:
             velocity = (math.cos(angle) * speed, math.sin(angle) * speed)
             self.particles.append(Particle(x, y, (150, 150, 150), velocity, life=20))
     
-    def spawn_collision_particles(self, x, y):
-        for _ in range(5):
+    def spawn_collision_particles(self, x, y, collision_type='rim'):
+        if collision_type == 'backboard':
+            color = (220, 220, 220)
+            count = 8
+        elif collision_type == 'ground':
+            color = (180, 150, 100)
+            count = 6
+        else:
+            color = (200, 150, 50)
+            count = 5
+        
+        for _ in range(count):
             angle = random.uniform(0, math.pi)
             speed = random.uniform(1, 4)
             velocity = (math.cos(angle) * speed, -abs(math.sin(angle) * speed))
-            self.particles.append(Particle(x, y, (200, 200, 200), velocity, life=25))
+            self.particles.append(Particle(x, y, color, velocity, life=25))
     
     def update(self):
         self.particles = [p for p in self.particles if p.update()]
@@ -74,7 +84,7 @@ class ScorePopup:
         self.color = color
         self.life = 60
         self.max_life = 60
-        self.font = pygame.font.Font(None, 48)
+        self.font = config.create_font(48)
     
     def update(self):
         self.y -= 1
@@ -96,7 +106,7 @@ class HintMessage:
         self.text = text
         self.color = color
         self.life = 90
-        self.font = pygame.font.Font(None, 32)
+        self.font = config.create_font(32)
     
     def update(self):
         self.life -= 1
@@ -116,3 +126,63 @@ class HintMessage:
         temp_surface.set_alpha(alpha)
         
         screen.blit(temp_surface, (x - text_surface.get_width() // 2, y))
+
+class SoundManager:
+    def __init__(self, sound_enabled=True):
+        self.sound_enabled = sound_enabled
+        self.sounds = {}
+        self.sound_loaded = False
+        
+        try:
+            pygame.mixer.init()
+            self.sound_loaded = True
+        except:
+            self.sound_loaded = False
+    
+    def toggle_sound(self, enabled):
+        self.sound_enabled = enabled
+    
+    def play_score(self):
+        if not self.sound_enabled or not self.sound_loaded:
+            return
+        try:
+            if 'score' in self.sounds:
+                self.sounds['score'].play()
+        except:
+            pass
+    
+    def play_miss(self):
+        if not self.sound_enabled or not self.sound_loaded:
+            return
+        try:
+            if 'miss' in self.sounds:
+                self.sounds['miss'].play()
+        except:
+            pass
+    
+    def play_rim_hit(self):
+        if not self.sound_enabled or not self.sound_loaded:
+            return
+        try:
+            if 'rim' in self.sounds:
+                self.sounds['rim'].play()
+        except:
+            pass
+    
+    def play_backboard_hit(self):
+        if not self.sound_enabled or not self.sound_loaded:
+            return
+        try:
+            if 'backboard' in self.sounds:
+                self.sounds['backboard'].play()
+        except:
+            pass
+    
+    def play_bounce(self):
+        if not self.sound_enabled or not self.sound_loaded:
+            return
+        try:
+            if 'bounce' in self.sounds:
+                self.sounds['bounce'].play()
+        except:
+            pass
